@@ -1,0 +1,794 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>APLUX | Pandora — Cohere-Transcribe-2.0-Nano</title>
+  <link rel="icon" type="image/svg+xml" href="/static/pandora-mark.svg" />
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --surface: #ffffff;
+      --surface-alt: #f0f4fa;
+      --border: #dfe5f0;
+      --text: #111827;
+      --muted: #5b6475;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --accent-dark: #1d4ed8;
+      --ok: #059669;
+      --ok-soft: #ecfdf5;
+      --warn: #d97706;
+      --danger: #dc2626;
+      --radius: 12px;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .header-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand img.logo {
+      height: 26px;
+      width: auto;
+      display: block;
+    }
+    .brand-sep {
+      width: 1px;
+      height: 22px;
+      background: var(--border);
+    }
+    .brand-pandora {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: -0.01em;
+    }
+    .brand-pandora img {
+      width: 22px;
+      height: 22px;
+    }
+    .model-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--accent-soft);
+      color: var(--accent-dark);
+      border: 1px solid #bfdbfe;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--ok);
+      display: inline-block;
+    }
+    nav.tabs {
+      display: flex;
+      gap: 6px;
+      background: var(--surface-alt);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    nav.tabs button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 14px;
+      padding: 7px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    nav.tabs button.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: var(--shadow);
+    }
+    main {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+    .page { display: none; }
+    .page.active { display: block; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+      margin-bottom: 20px;
+    }
+    .card h2 {
+      margin: 0 0 6px;
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .sub {
+      color: var(--muted);
+      font-size: 13.5px;
+      margin: 0 0 16px;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    label.field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    select, input[type="file"] {
+      font-size: 14px;
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--text);
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 14px;
+      padding: 9px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn:hover:not(:disabled) { background: var(--surface-alt); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-dark); }
+    .btn-danger {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #fff;
+    }
+    .metrics-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 12px 0;
+    }
+    .pill {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .pill.ok {
+      background: var(--ok-soft);
+      border-color: #a7f3d0;
+      color: var(--ok);
+    }
+    .transcript-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      min-height: 76px;
+      font-size: 16px;
+      line-height: 1.7;
+      white-space: pre-wrap;
+    }
+    .words-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 12px;
+    }
+    .word-chip {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 4px 8px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      cursor: pointer;
+      transition: all 0.12s ease;
+      font-size: 14px;
+    }
+    .word-chip:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .word-chip.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .word-chip .ts {
+      font-size: 10px;
+      opacity: 0.72;
+      font-variant-numeric: tabular-nums;
+    }
+    .sample-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .sample-btn {
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .sample-btn:hover { border-color: var(--accent); }
+    .sample-btn.selected {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .sample-btn .lang-native { font-weight: 700; font-size: 14px; display: block; }
+    .sample-btn .lang-en { font-size: 12px; color: var(--muted); }
+    .batch-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .batch-item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      background: var(--surface-alt);
+    }
+    .batch-item-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 6px;
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .ref-text {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #f8fafc;
+      border: 1px dashed var(--border);
+      font-size: 13px;
+      color: var(--muted);
+    }
+    audio { width: 100%; margin: 10px 0; }
+    .error-msg {
+      color: var(--danger);
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      margin-top: 10px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <img class="logo" src="/static/logo.png" alt="APLUX" />
+        <span class="brand-sep"></span>
+        <div class="brand-pandora">
+          <img src="/static/pandora-mark.svg" alt="Pandora" />
+          <span>Pandora</span>
+        </div>
+        <span class="model-pill" id="modelBadge">
+          <span class="status-dot"></span>
+          Cohere-Transcribe-2.0-Nano · QNN 2.48 HTP
+        </span>
+      </div>
+      <nav class="tabs">
+        <button class="active" data-tab="live">Live</button>
+        <button data-tab="multilingual">Multilingual (14)</button>
+        <button data-tab="batch">Batch (1–8)</button>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- PAGE 1: LIVE -->
+    <section id="page-live" class="page active">
+      <div class="card">
+        <h2>Live Microphone &amp; File Transcription</h2>
+        <p class="sub">
+          Record directly from your microphone or upload an audio file (WAV / FLAC / OGG). Clips up to 35s stream directly on QNN HTP with dynamic 10s / 20s / 35s bucketing; longer files are automatically chunked at pauses.
+        </p>
+        <div class="controls">
+          <label class="field">
+            Language
+            <select id="liveLang">
+              <option value="auto">Auto-Detect (14 langs)</option>
+            </select>
+          </label>
+          <label class="field">
+            Style
+            <select id="liveStyle">
+              <option value="verbatim">Verbatim (Punctuated)</option>
+              <option value="clean">Clean (Normalized)</option>
+            </select>
+          </label>
+          <label class="field">
+            Word Timestamps
+            <select id="liveTs">
+              <option value="true">Enabled</option>
+              <option value="false">Disabled</option>
+            </select>
+          </label>
+        </div>
+        <div class="controls">
+          <button id="recBtn" class="btn btn-primary">Start Microphone</button>
+          <input id="liveFile" type="file" accept=".wav,.flac,.ogg,audio/*" />
+          <button id="liveRunBtn" class="btn btn-primary">Transcribe File (Stream)</button>
+        </div>
+        <audio id="liveAudio" controls style="display:none"></audio>
+        <div id="liveMetrics" class="metrics-row"></div>
+        <div id="liveText" class="transcript-box">Ready. Record audio or upload a file to transcribe.</div>
+        <div id="liveWords" class="words-wrap"></div>
+        <div id="liveError" class="error-msg"></div>
+      </div>
+    </section>
+
+    <!-- PAGE 2: MULTILINGUAL -->
+    <section id="page-multilingual" class="page">
+      <div class="card">
+        <h2>14-Language Showcase &amp; Interactive Word Timestamps</h2>
+        <p class="sub">
+          Built-in Google FLEURS (CC-BY 4.0) samples across all 14 supported languages. Click any transcribed word chip to seek and highlight synchronized audio playback.
+        </p>
+        <div id="sampleGrid" class="sample-grid"></div>
+        <div class="controls">
+          <label class="field">
+            Language Mode
+            <select id="mlLangMode">
+              <option value="auto">Auto-Detect</option>
+              <option value="forced">Forced Sample Language</option>
+            </select>
+          </label>
+          <label class="field">
+            Style
+            <select id="mlStyle">
+              <option value="verbatim">Verbatim</option>
+              <option value="clean">Clean</option>
+            </select>
+          </label>
+          <button id="mlRunBtn" class="btn btn-primary">Transcribe Selected Sample</button>
+        </div>
+        <audio id="mlAudio" controls></audio>
+        <div id="mlMetrics" class="metrics-row"></div>
+        <div id="mlText" class="transcript-box">Select a language above and click Transcribe.</div>
+        <div id="mlWords" class="words-wrap"></div>
+        <div id="mlRef" class="ref-text" style="display:none"></div>
+        <div id="mlError" class="error-msg"></div>
+      </div>
+    </section>
+
+    <!-- PAGE 3: BATCH -->
+    <section id="page-batch" class="page">
+      <div class="card">
+        <h2>Batch Transcription (1–8 Clips)</h2>
+        <p class="sub">
+          Upload up to 8 audio clips (each &le; 35s) to run through <code>ASRModel.transcribe_batch()</code> in a single SDK call.
+        </p>
+        <div class="controls">
+          <label class="field">
+            Language
+            <select id="batchLang">
+              <option value="auto">Auto-Detect</option>
+            </select>
+          </label>
+          <label class="field">
+            Style
+            <select id="batchStyle">
+              <option value="verbatim">Verbatim</option>
+              <option value="clean">Clean</option>
+            </select>
+          </label>
+        </div>
+        <div class="controls">
+          <input id="batchFiles" type="file" multiple accept=".wav,.flac,.ogg,audio/*" />
+          <button id="batchRunBtn" class="btn btn-primary">Transcribe Batch</button>
+          <button id="batchPresetBtn" class="btn">Quick Demo: 4 Built-in Samples (EN/ZH/JA/AR)</button>
+        </div>
+        <div id="batchSummary" class="metrics-row"></div>
+        <div id="batchResults" class="batch-list"></div>
+        <div id="batchError" class="error-msg"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let samples = [];
+    let selectedSample = null;
+    let liveActiveWords = [];
+    let mlActiveWords = [];
+
+    // Tab switching
+    document.querySelectorAll('nav.tabs button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('nav.tabs button').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('page-' + btn.dataset.tab).classList.add('active');
+      });
+    });
+
+    function showError(id, msg) {
+      const el = document.getElementById(id);
+      if (!msg) { el.style.display = 'none'; el.textContent = ''; return; }
+      el.textContent = msg;
+      el.style.display = 'block';
+    }
+
+    function renderMetrics(containerId, res) {
+      const el = document.getElementById(containerId);
+      const totalMs = (res.encoder_ms + res.decoder_ms).toFixed(1);
+      const speedX = res.rtf > 0 ? (1.0 / res.rtf).toFixed(1) + 'x RT' : '-';
+      el.innerHTML = `
+        <span class="pill ok">Bucket: ${res.bucket_s}s</span>
+        <span class="pill">Duration: ${res.duration_s.toFixed(2)}s</span>
+        <span class="pill">Enc: ${res.encoder_ms.toFixed(1)} ms</span>
+        <span class="pill">Dec: ${res.decoder_ms.toFixed(1)} ms (${res.decoder_steps} steps)</span>
+        <span class="pill ok">NPU Total: ${totalMs} ms (${speedX})</span>
+        ${res.words && res.words.length ? `<span class="pill">Words: ${res.words.length}</span>` : ''}
+      `;
+    }
+
+    function renderWords(containerId, words, audioEl, storeRef) {
+      const wrap = document.getElementById(containerId);
+      wrap.innerHTML = '';
+      if (storeRef === 'live') liveActiveWords = words || [];
+      else mlActiveWords = words || [];
+      if (!words || !words.length) return;
+      words.forEach((w, idx) => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'word-chip';
+        chip.dataset.idx = idx;
+        chip.innerHTML = `<span>${escapeHtml(w.word)}</span><span class="ts">${w.start_s.toFixed(2)}–${w.end_s.toFixed(2)}s</span>`;
+        chip.addEventListener('click', () => {
+          if (audioEl && audioEl.src) {
+            audioEl.currentTime = w.start_s;
+            audioEl.play().catch(() => {});
+          }
+        });
+        wrap.appendChild(chip);
+      });
+    }
+
+    function bindKaraoke(audioEl, containerId, getWords) {
+      audioEl.addEventListener('timeupdate', () => {
+        const t = audioEl.currentTime;
+        const words = getWords();
+        const chips = document.getElementById(containerId).children;
+        for (let i = 0; i < words.length && i < chips.length; i++) {
+          const active = t >= words[i].start_s && t <= words[i].end_s + 0.04;
+          chips[i].classList.toggle('active', active);
+        }
+      });
+    }
+    bindKaraoke(document.getElementById('liveAudio'), 'liveWords', () => liveActiveWords);
+    bindKaraoke(document.getElementById('mlAudio'), 'mlWords', () => mlActiveWords);
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    // Load model info & samples
+    async function init() {
+      const info = await fetch('/api/info').then(r => r.json());
+      const selects = [document.getElementById('liveLang'), document.getElementById('batchLang')];
+      info.supported_languages.forEach(lang => {
+        selects.forEach(sel => {
+          const opt = document.createElement('option');
+          opt.value = lang;
+          opt.textContent = lang;
+          sel.appendChild(opt);
+        });
+      });
+
+      samples = await fetch('/api/samples').then(r => r.json());
+      const grid = document.getElementById('sampleGrid');
+      samples.forEach((s, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'sample-btn' + (idx === 0 ? ' selected' : '');
+        btn.innerHTML = `<span class="lang-native">${escapeHtml(s.native_name)}</span><span class="lang-en">${escapeHtml(s.language)} · ${s.duration_s}s</span>`;
+        btn.addEventListener('click', () => selectSample(s, btn));
+        grid.appendChild(btn);
+      });
+      if (samples.length) selectSample(samples[0], grid.children[0]);
+    }
+
+    function selectSample(s, btnEl) {
+      selectedSample = s;
+      document.querySelectorAll('.sample-btn').forEach(b => b.classList.remove('selected'));
+      if (btnEl) btnEl.classList.add('selected');
+      const audio = document.getElementById('mlAudio');
+      audio.src = s.audio_url;
+      document.getElementById('mlText').textContent = `Selected ${s.language} (${s.duration_s}s). Click "Transcribe Selected Sample".`;
+      document.getElementById('mlMetrics').innerHTML = '';
+      document.getElementById('mlWords').innerHTML = '';
+      const refEl = document.getElementById('mlRef');
+      refEl.style.display = 'block';
+      refEl.innerHTML = `<strong>Reference (${escapeHtml(s.source)}):</strong> ${escapeHtml(s.reference)}`;
+      showError('mlError', '');
+    }
+
+    // Multilingual transcribe
+    document.getElementById('mlRunBtn').addEventListener('click', async () => {
+      if (!selectedSample) return;
+      showError('mlError', '');
+      const btn = document.getElementById('mlRunBtn');
+      btn.disabled = true;
+      document.getElementById('mlText').textContent = 'Running on Qualcomm QNN HTP...';
+      try {
+        const fd = new FormData();
+        fd.append('sample_id', selectedSample.id);
+        fd.append('language', document.getElementById('mlLangMode').value === 'forced' ? selectedSample.language : 'auto');
+        fd.append('style', document.getElementById('mlStyle').value);
+        fd.append('timestamps', 'true');
+        const res = await fetch('/api/transcribe', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Transcription failed');
+        document.getElementById('mlText').textContent = data.text;
+        renderMetrics('mlMetrics', data);
+        renderWords('mlWords', data.words, document.getElementById('mlAudio'), 'ml');
+      } catch (e) {
+        showError('mlError', e.message);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // Live file stream / transcribe
+    async function runLiveBlob(blob, filename) {
+      showError('liveError', '');
+      const audioEl = document.getElementById('liveAudio');
+      audioEl.src = URL.createObjectURL(blob);
+      audioEl.style.display = 'block';
+      document.getElementById('liveText').textContent = '';
+      document.getElementById('liveMetrics').innerHTML = '';
+      document.getElementById('liveWords').innerHTML = '';
+
+      const fd = new FormData();
+      fd.append('file', blob, filename);
+      fd.append('language', document.getElementById('liveLang').value);
+      fd.append('style', document.getElementById('liveStyle').value);
+      fd.append('timestamps', document.getElementById('liveTs').value);
+
+      try {
+        const res = await fetch('/api/transcribe/stream', { method: 'POST', body: fd });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ detail: res.statusText }));
+          throw new Error(err.detail || 'Stream error');
+        }
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buf = '';
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buf += decoder.decode(value, { stream: true });
+          const parts = buf.split('\n\n');
+          buf = parts.pop();
+          for (const part of parts) {
+            if (!part.startsWith('data: ')) continue;
+            const ev = JSON.parse(part.slice(6));
+            if (ev.type === 'delta') {
+              document.getElementById('liveText').textContent += ev.delta;
+            } else if (ev.type === 'done') {
+              document.getElementById('liveText').textContent = ev.result.text;
+              renderMetrics('liveMetrics', ev.result);
+              renderWords('liveWords', ev.result.words, audioEl, 'live');
+            } else if (ev.type === 'error') {
+              // If >35s, fallback transparently to chunked /api/transcribe
+              if (ev.code === 'audio_too_long') {
+                const r2 = await fetch('/api/transcribe', { method: 'POST', body: fd });
+                const d2 = await r2.json();
+                if (!r2.ok) throw new Error(d2.detail || 'Chunked transcribe failed');
+                document.getElementById('liveText').textContent = d2.text;
+                renderMetrics('liveMetrics', d2);
+                renderWords('liveWords', d2.words, audioEl, 'live');
+                return;
+              }
+              throw new Error(ev.detail);
+            }
+          }
+        }
+      } catch (e) {
+        showError('liveError', e.message);
+      }
+    }
+
+    document.getElementById('liveRunBtn').addEventListener('click', () => {
+      const f = document.getElementById('liveFile').files[0];
+      if (!f) { showError('liveError', 'Please choose an audio file first.'); return; }
+      runLiveBlob(f, f.name);
+    });
+
+    // Browser Microphone -> 16 kHz PCM16 WAV encoder (no ffmpeg required)
+    let audioCtx = null, mediaStream = null, scriptNode = null, pcmChunks = [], recording = false;
+    function encodeWav16k(chunks, srcRate) {
+      let total = 0;
+      chunks.forEach(c => total += c.length);
+      const merged = new Float32Array(total);
+      let off = 0;
+      chunks.forEach(c => { merged.set(c, off); off += c.length; });
+      const ratio = srcRate / 16000;
+      const outLen = Math.max(1, Math.floor(merged.length / ratio));
+      const out = new Int16Array(outLen);
+      for (let i = 0; i < outLen; i++) {
+        const s = Math.max(-1, Math.min(1, merged[Math.floor(i * ratio)]));
+        out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+      }
+      const buf = new ArrayBuffer(44 + out.length * 2);
+      const view = new DataView(buf);
+      const ws = (o, str) => { for (let i = 0; i < str.length; i++) view.setUint8(o + i, str.charCodeAt(i)); };
+      ws(0, 'RIFF'); view.setUint32(4, 36 + out.length * 2, true); ws(8, 'WAVE');
+      ws(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true); view.setUint32(24, 16000, true);
+      view.setUint32(28, 32000, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+      ws(36, 'data'); view.setUint32(40, out.length * 2, true);
+      new Int16Array(buf, 44).set(out);
+      return new Blob([buf], { type: 'audio/wav' });
+    }
+
+    document.getElementById('recBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('recBtn');
+      if (!recording) {
+        try {
+          mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          const src = audioCtx.createMediaStreamSource(mediaStream);
+          scriptNode = audioCtx.createScriptProcessor(4096, 1, 1);
+          pcmChunks = [];
+          scriptNode.onaudioprocess = e => {
+            pcmChunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+          };
+          src.connect(scriptNode);
+          scriptNode.connect(audioCtx.destination);
+          recording = true;
+          btn.textContent = 'Stop & Transcribe';
+          btn.className = 'btn btn-danger';
+          document.getElementById('liveText').textContent = 'Recording... speak now.';
+        } catch (e) {
+          showError('liveError', 'Microphone permission denied or unavailable (HTTPS/localhost required): ' + e.message);
+        }
+      } else {
+        recording = false;
+        btn.textContent = 'Start Microphone';
+        btn.className = 'btn btn-primary';
+        const sr = audioCtx ? audioCtx.sampleRate : 16000;
+        if (scriptNode) scriptNode.disconnect();
+        if (mediaStream) mediaStream.getTracks().forEach(t => t.stop());
+        if (audioCtx) audioCtx.close();
+        const wavBlob = encodeWav16k(pcmChunks, sr);
+        runLiveBlob(wavBlob, 'mic_recording.wav');
+      }
+    });
+
+    // Batch transcription
+    async function runBatchFormData(fd) {
+      showError('batchError', '');
+      document.getElementById('batchSummary').innerHTML = '<span class="pill">Running batch on QNN HTP...</span>';
+      document.getElementById('batchResults').innerHTML = '';
+      try {
+        const res = await fetch('/api/transcribe/batch', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Batch failed');
+        document.getElementById('batchSummary').innerHTML = `
+          <span class="pill ok">Clips: ${data.count}</span>
+          <span class="pill ok">Total Wall: ${data.total_wall_ms.toFixed(1)} ms</span>
+        `;
+        const list = document.getElementById('batchResults');
+        data.items.forEach(item => {
+          const div = document.createElement('div');
+          div.className = 'batch-item';
+          const npuMs = (item.encoder_ms + item.decoder_ms).toFixed(1);
+          div.innerHTML = `
+            <div class="batch-item-head">
+              <span>${escapeHtml(item.filename)}</span>
+              <span>
+                <span class="pill ok">Bucket ${item.bucket_s}s</span>
+                <span class="pill">${item.duration_s.toFixed(2)}s</span>
+                <span class="pill">${npuMs} ms (RTF ${item.rtf})</span>
+              </span>
+            </div>
+            <div>${escapeHtml(item.text)}</div>
+          `;
+          list.appendChild(div);
+        });
+      } catch (e) {
+        showError('batchError', e.message);
+        document.getElementById('batchSummary').innerHTML = '';
+      }
+    }
+
+    document.getElementById('batchRunBtn').addEventListener('click', () => {
+      const files = document.getElementById('batchFiles').files;
+      if (!files.length || files.length > 8) {
+        showError('batchError', 'Select between 1 and 8 audio files.');
+        return;
+      }
+      const fd = new FormData();
+      for (const f of files) fd.append('files', f, f.name);
+      fd.append('language', document.getElementById('batchLang').value);
+      fd.append('style', document.getElementById('batchStyle').value);
+      runBatchFormData(fd);
+    });
+
+    document.getElementById('batchPresetBtn').addEventListener('click', async () => {
+      const ids = ['en', 'zh', 'ja', 'ar'];
+      const fd = new FormData();
+      for (const id of ids) {
+        const blob = await fetch(`/media/multilingual/sample_${id}.wav`).then(r => r.blob());
+        fd.append('files', blob, `sample_${id}.wav`);
+      }
+      fd.append('language', 'auto');
+      fd.append('style', document.getElementById('batchStyle').value);
+      runBatchFormData(fd);
+    });
+
+    init();
+  </script>
+</body>
+</html>

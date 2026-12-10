@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pandora-cohere-transcribe"
+version = "1.0.0"
+description = "Pandora Cohere-Transcribe-2.0-Nano ASR SDK for Qualcomm NPU (QNN 2.48)"
+readme = "README.md"
+requires-python = ">=3.10,<3.13"
+license = {text = "Apache-2.0"}
+dependencies = [
+    "numpy>=1.24,<3",
+    "soundfile>=0.12",
+    "pandora-runtime>=1.2.0,<2",
+]
+
+[tool.setuptools]
+package-dir = {"" = "python"}
+include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["python"]
+
+[tool.setuptools.package-data]
+pandora_cohere_transcribe = ["py.typed"]

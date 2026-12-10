@@ -1,0 +1,2 @@
+OpenSSL 3.x is licensed under the Apache License 2.0.
+See Apache-2.0.txt in this directory and https://www.openssl.org/source/license.html.

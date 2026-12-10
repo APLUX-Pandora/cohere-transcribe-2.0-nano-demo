@@ -1,0 +1,128 @@
+[
+  {
+    "id": "en",
+    "language": "English",
+    "native_name": "English",
+    "file": "sample_en.wav",
+    "duration_s": 4.38,
+    "reference": "This seems sensible, because the Earth doesn't feel as if it's moving, does it?",
+    "source": "Google FLEURS (CC-BY 4.0)"
+  },
+  {
+    "id": "zh",
+    "language": "Chinese",
+    "native_name": "中文",
+    "file": "sample_zh.wav",
+    "duration_s": 4.86,
+    "reference": "场景在金字塔上展示，不同的金字塔被点亮。",
+    "source": "Google FLEURS (CC-BY 4.0)"
+  },
+  {
+    "id": "ja",
+    "language": "Japanese",
+    "native_name": "日本語",
+    "file": "sample_ja.wav",
+    "duration_s": 7.14,
+    "reference": "そのため、単にラベルとして表記が追加されがちです。",
+    "source": "Google FLEURS (CC-BY 4.0)"
+  },
+  {
+    "id": "ko",
+    "language": "Korean",
+    "native_name": "한국어",
+    "file": "sample_ko.wav",
+    "duration_s": 5.82,
+    "reference": "따라서, 연필이 등장하고 연필은 많은 사람들에게 좋은 도구로 남았습니다.",
+    "source": "Google FLEURS (CC-BY 4.0)"
+  },
+  {
+    "id": "ar",
+    "language": "Arabic",
+    "native_name": "العربية",
+    "file": "sample_ar.wav",
+    "duration_s": 4.74,
+    "reference": "في مناخ الشرق الأوسط الدافئ، لم يكن للمنزل أهميّة كبيرة.",
+    "source": "Google FLEURS (CC-BY 4.0)"
+  },
+  {
+    "id": "fr",
+    "language": "French",
+    "native_name": "Français",
+    "file": "sample_fr.wav",
+    "duration_s": 4.2,
+    "reference": "Cela semble raisonnable, car la Terre n'a pas l'impression de bouger, n'est-ce pas ?",
+    "source": "Google FLEURS (CC-BY 4.0)"
+  },
+  {
+    "id": "de",
+    "language": "German",
+    "native_name": "Deutsch",
+    "file": "sample_de.wav",
+    "duration_s": 4.44,
+    "reference": "Parisern sagt man nach, egozentrisch, unhöflich und arrogant zu sein.",
+    "source": "Google FLEURS (CC-BY 4.0)"
+  },
+  {
+    "id": "es",
+    "language": "Spanish",
+    "native_name": "Español",
+    "file": "sample_es.wav",
+    "duration_s": 5.82,
+    "reference": "Por ello, cuando se inventó, el lápiz ganó muchos amigos.",
+    "source": "Google FLEURS (CC-BY 4.0)"
+  },
+  {
+    "id": "it",
+    "language": "Italian",
+    "native_name": "Italiano",
+    "file": "sample_it.wav",
+    "duration_s": 6.0,
+    "reference": "Le scene vengono proiettate sulle piramidi e ogni piramide è illuminata.",
+    "source": "Google FLEURS (CC-BY 4.0)"
+  },
+  {
+    "id": "pt",
+    "language": "Portuguese",
+    "native_name": "Português",
+    "file": "sample_pt.wav",
+    "duration_s": 5.52,
+    "reference": "A descoberta também concede pistas sobre a evolução das penas nas aves.",
+    "source": "Google FLEURS (CC-BY 4.0)"
+  },
+  {
+    "id": "nl",
+    "language": "Dutch",
+    "native_name": "Nederlands",
+    "file": "sample_nl.wav",
+    "duration_s": 4.44,
+    "reference": "Hij noemde de roddels 'politieke onzin en geklets'.",
+    "source": "Google FLEURS (CC-BY 4.0)"
+  },
+  {
+    "id": "pl",
+    "language": "Polish",
+    "native_name": "Polski",
+    "file": "sample_pl.wav",
+    "duration_s": 4.32,
+    "reference": "Pomyśl o trasie narciarskiej jak o podobnej trasie pieszej.",
+    "source": "Google FLEURS (CC-BY 4.0)"
+  },
+  {
+    "id": "el",
+    "language": "Greek",
+    "native_name": "Ελληνικά",
+    "file": "sample_el.wav",
+    "duration_s": 4.92,
+    "reference": "Για τους Springboks έληξε με ένα χαμένο σερί πέντε αγώνων.",
+    "source": "Google FLEURS (CC-BY 4.0)"
+  },
+  {
+    "id": "vi",
+    "language": "Vietnamese",
+    "native_name": "Tiếng Việt",
+    "file": "sample_vi.wav",
+    "duration_s": 5.4,
+    "reference": "Nó mang đến cho chúng ta xe lửa, xe hơi và nhiều phương tiện di chuyển khác.",
+    "source": "Google FLEURS (CC-BY 4.0)"
+  }
+]

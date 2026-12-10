@@ -1,0 +1,31 @@
+Pandora Cohere-Transcribe-2.0-Nano Demo
+Copyright 2026 APLUX
+
+Original SDK wrapper, examples, Web Demo, and documentation are licensed under
+the Apache License, Version 2.0 (see LICENSES/Apache-2.0.txt).
+
+Third-party and bundled components:
+
+1. Upstream Model: Cohere-Transcribe-2.0-Nano
+   Source: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
+   Upstream model weights, tokenizers, and configuration files remain subject to
+   their original Apache-2.0 license.
+
+2. Pandora Runtime (`pandora_runtime`)
+   Copyright 2026 APLUX. Licensed under Apache License 2.0.
+
+3. Qualcomm QNN Runtime Libraries (`sdk/lib/qnn248/`)
+   Copyright Qualcomm Technologies, Inc. Subject to Qualcomm license terms; see
+   sdk/lib/qnn248/LICENSE.pdf, sdk/lib/qnn248/NOTICE.txt, and
+   sdk/lib/qnn248/QNN_NOTICE.txt.
+
+4. OpenSSL (statically linked into `libpandora_cohere_transcribe.so`)
+   Licensed under the Apache License 2.0 (see LICENSES/OpenSSL.txt).
+
+5. nlohmann/json (header-only JSON parser)
+   Copyright (c) Niels Lohmann. Licensed under the MIT License
+   (see LICENSES/MIT.txt).
+
+6. Bundled Multilingual Audio Samples (`demo/media/multilingual/`, `examples/assets/`)
+   Derived from Google FLEURS, licensed under CC BY 4.0
+   (see LICENSES/CC-BY-4.0.txt).

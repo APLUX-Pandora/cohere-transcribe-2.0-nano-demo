@@ -1,0 +1,5 @@
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+
+Bundled multilingual sample audio clips in demo/media/multilingual/ and
+examples/assets/ are derived from the Google FLEURS dataset, licensed under
+CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
