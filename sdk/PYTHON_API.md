@@ -36,7 +36,7 @@ with ASRModel.from_pretrained("models") as model:
 | --- | --- | --- | --- | --- |
 | `audio` | `str \| Path \| bytes \| bytearray \| np.ndarray` | required | `<= 35.0` s | File path, WAV bytes, or 1D `(frames,)` / 2D `(frames, channels)` array |
 | `sample_rate` | `int \| None` | `None` | `> 0` Hz | Required when `audio` is a `numpy.ndarray`; ignored for files/WAV bytes |
-| `language` | `str \| None` | `None` | 14 supported languages or ISO-639-1 code | `None` enables automatic language detection; `""` or `"auto"` raises `InvalidInputError` |
+| `language` | `str \| None` | `None` | `None` or one of [Supported languages](#supported-languages) (name or ISO-639-1 code) | `None` (default) enables automatic language detection (Auto mode); passing a supported language name or ISO-639-1 code (case-insensitive) forces that language. `""` and `"auto"` raise `InvalidInputError` |
 | `style` | `str` | `"verbatim"` | `"verbatim"`, `"clean"` | Punctuated (`"verbatim"`) or normalized (`"clean"`) transcript |
 | `timestamps` | `bool` | `True` | `True` / `False` | Compute word-level timestamps via native alignment |
 | `channel` | `int \| None` | `None` | `>= 0` or `None` | `None` downmixes to mono; integer selects one channel |
@@ -51,6 +51,28 @@ Accepts `audios` (1 to 8 items) and optional `sample_rates` (matching length whe
 ### `transcribe_stream`
 
 Accepts the same arguments as `transcribe` and returns a `TranscriptionStream` context manager / iterator yielding `TranscriptionChunk`.
+
+### Supported languages
+
+Pass `language=None` (default) for automatic language detection (**Auto mode**), or pass any of the 14 supported language names or ISO-639-1 codes below (case-insensitive; also exposed via `model.supported_languages`). Empty strings `""` and `"auto"` raise `InvalidInputError`.
+
+| Value (`language`) | ISO-639-1 code | Mode / Language |
+| --- | --- | --- |
+| `None` (default) | — | Automatic language detection (Auto mode) |
+| `"Arabic"` | `"ar"` | Arabic |
+| `"Chinese"` | `"zh"` | Chinese |
+| `"Dutch"` | `"nl"` | Dutch |
+| `"English"` | `"en"` | English |
+| `"French"` | `"fr"` | French |
+| `"German"` | `"de"` | German |
+| `"Greek"` | `"el"` | Greek |
+| `"Italian"` | `"it"` | Italian |
+| `"Japanese"` | `"ja"` | Japanese |
+| `"Korean"` | `"ko"` | Korean |
+| `"Polish"` | `"pl"` | Polish |
+| `"Portuguese"` | `"pt"` | Portuguese |
+| `"Spanish"` | `"es"` | Spanish |
+| `"Vietnamese"` | `"vi"` | Vietnamese |
 
 ## Results and cleanup
 

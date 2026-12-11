@@ -128,10 +128,13 @@ See [C ABI](../docs/C_ABI.md) for ownership and error handling.
 
 ## Reference
 
-Supported languages for `language=`:
+### Supported languages
 
-| Language | ISO code |
+All Python examples default to automatic language detection (**Auto mode**, by omitting `--language` / passing `language=None` in Python; note that `"auto"` and `""` are rejected by the SDK). To force a specific language, pass a language name or ISO-639-1 code below (case-insensitive):
+
+| Value (`--language` / `language=`) | ISO-639-1 code |
 | --- | --- |
+| *(omitted)* / `None` (Auto mode) | — |
 | Arabic | `ar` |
 | Chinese | `zh` |
 | Dutch | `nl` |
