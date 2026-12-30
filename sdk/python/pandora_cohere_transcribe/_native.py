@@ -51,17 +51,8 @@ class PctOptions(ctypes.Structure):
     _fields_ = [
         ("language", ctypes.c_char_p),
         ("style", ctypes.c_char_p),
-        ("timestamps", ctypes.c_int32),
         ("channel", ctypes.c_int32),
         ("max_new_tokens", ctypes.c_uint32),
-    ]
-
-
-class PctWordTimestamp(ctypes.Structure):
-    _fields_ = [
-        ("word", ctypes.c_char_p),
-        ("start_s", ctypes.c_double),
-        ("end_s", ctypes.c_double),
     ]
 
 
@@ -71,9 +62,6 @@ class PctResult(ctypes.Structure):
         ("language", ctypes.c_char_p),
         ("duration_s", ctypes.c_double),
         ("finish_reason", ctypes.c_char_p),
-        ("words", ctypes.POINTER(PctWordTimestamp)),
-        ("num_words", ctypes.c_size_t),
-        ("bucket_s", ctypes.c_int32),
         ("encoder_ms", ctypes.c_double),
         ("decoder_ms", ctypes.c_double),
         ("decoder_steps", ctypes.c_uint32),
@@ -116,42 +104,6 @@ def _resolve_library_path() -> Path:
     )
 
 
-DEFAULT_MODEL_NAME = "Cohere-Transcribe-2.0-Nano"
-
-
-def discover_model_dir(model_dir: Optional[str | os.PathLike[str]] = None) -> Path:
-    """Resolve the Cohere-Transcribe-2.0-Nano model directory."""
-    if model_dir is not None:
-        p = Path(model_dir).expanduser().resolve()
-        if (p / "models.json").is_file():
-            return p
-        if (p / DEFAULT_MODEL_NAME / "models.json").is_file():
-            return p / DEFAULT_MODEL_NAME
-        raise ModelLoadError(f"Model directory does not contain models.json: {p}")
-
-    candidates: list[Path] = []
-    env_dir = os.environ.get("PANDORA_MODEL_DIR")
-    if env_dir:
-        p = Path(env_dir).expanduser()
-        candidates.extend([p, p / DEFAULT_MODEL_NAME])
-
-    cwd = Path.cwd()
-    candidates.extend([
-        cwd / "models",
-        cwd / "models" / DEFAULT_MODEL_NAME,
-        cwd / DEFAULT_MODEL_NAME,
-    ])
-
-    for cand in candidates:
-        if (cand / "models.json").is_file():
-            return cand.resolve()
-
-    searched = ", ".join(str(c) for c in candidates)
-    raise ModelLoadError(
-        f"Could not find models.json. Pass model_dir explicitly or set PANDORA_MODEL_DIR. (Searched: {searched})"
-    )
-
-
 def _preload_runtime_library() -> None:
     try:
         import pandora_runtime._native as rt_native  # type: ignore
@@ -182,11 +134,22 @@ def get_lib() -> ctypes.CDLL:
 
     lib.pct_create.argtypes = [
         ctypes.c_char_p,
+        ctypes.c_char_p,
         ctypes.c_void_p,
         ctypes.POINTER(ctypes.c_void_p),
         ctypes.POINTER(PctError),
     ]
     lib.pct_create.restype = ctypes.c_int
+
+    lib.pct_create_ex.argtypes = [
+        ctypes.c_char_p,
+        ctypes.c_char_p,
+        ctypes.c_char_p,
+        ctypes.c_void_p,
+        ctypes.POINTER(ctypes.c_void_p),
+        ctypes.POINTER(PctError),
+    ]
+    lib.pct_create_ex.restype = ctypes.c_int
 
     lib.pct_destroy.argtypes = [ctypes.c_void_p]
     lib.pct_destroy.restype = None

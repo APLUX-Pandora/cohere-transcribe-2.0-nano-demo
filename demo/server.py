@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Pandora Cohere-Transcribe-2.0-Nano 3-Page Web Demo (FastAPI + QNN HTP)."""
+"""Pandora Cohere-Transcribe-2.0-Nano 3-Page Web Demo (FastAPI + PNPU)."""
 
 from __future__ import annotations
 
@@ -39,7 +39,10 @@ STATIC_DIR = DEMO_DIR / "static"
 MEDIA_DIR = DEMO_DIR / "media" / "multilingual"
 
 _MODEL: Optional[ASRModel] = None
-_MODEL_DIR_ARG: Optional[str] = None
+_MODEL_FILE_ARG: Optional[str] = None
+_MMPROJ_FILE_ARG: Optional[str] = None
+_ASYNC_INIT_ARG: bool = True
+_LOAD_THREADS_ARG: int = 3
 
 
 def _get_model() -> ASRModel:
@@ -95,23 +98,25 @@ def _serialize_result(res: TranscriptionResult, wall_ms: float) -> dict[str, Any
         "language": res.language,
         "duration_s": round(res.duration_s, 3),
         "finish_reason": res.finish_reason,
-        "bucket_s": res.bucket_s,
         "encoder_ms": round(res.encoder_ms, 2),
         "decoder_ms": round(res.decoder_ms, 2),
         "decoder_steps": res.decoder_steps,
         "wall_ms": round(wall_ms, 2),
         "rtf": round(rtf, 4),
-        "words": [
-            {"word": w.word, "start_s": round(w.start_s, 3), "end_s": round(w.end_s, 3)}
-            for w in res.words
-        ],
+        "words": [],
     }
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     global _MODEL
-    _MODEL = ASRModel.from_pretrained(_MODEL_DIR_ARG)
+    assert _MODEL_FILE_ARG is not None and _MMPROJ_FILE_ARG is not None
+    _MODEL = ASRModel.from_pretrained(
+        _MODEL_FILE_ARG,
+        mmproj_file=_MMPROJ_FILE_ARG,
+        async_init=_ASYNC_INIT_ARG,
+        load_threads=_LOAD_THREADS_ARG,
+    )
     try:
         yield
     finally:
@@ -138,11 +143,11 @@ async def api_info() -> dict[str, Any]:
     model = _get_model()
     return {
         "model": "Cohere-Transcribe-2.0-Nano",
-        "backend": "Qualcomm QNN 2.48 HTP",
-        "model_dir": str(model.model_dir),
+        "backend": "PNPU",
+        "model_file": str(model.model_file),
+        "mmproj_file": str(model.mmproj_file),
         "supported_languages": list(SUPPORTED_LANGUAGES),
         "supported_styles": list(SUPPORTED_STYLES),
-        "buckets_s": [10, 20, 35],
         "max_audio_s": model.max_audio_seconds,
         "max_batch_size": 8,
     }
@@ -165,7 +170,6 @@ async def api_transcribe(
     sample_id: Optional[str] = Form(default=None),
     language: Optional[str] = Form(default=None),
     style: str = Form(default="verbatim"),
-    timestamps: bool = Form(default=True),
 ) -> dict[str, Any]:
     model = _get_model()
     lang_arg = None if not language or language.strip() in ("", "auto") else language.strip()
@@ -195,40 +199,28 @@ async def api_transcribe(
                 sample_rate=sr,
                 language=lang_arg,
                 style=style,
-                timestamps=timestamps,
             )
             return _serialize_result(res, (time.perf_counter() - t0) * 1000.0)
 
-        # Multi-chunk (>35s) application-side stitching
         all_texts: list[str] = []
-        all_words: list[dict[str, Any]] = []
         total_dur = 0.0
         total_enc = 0.0
         total_dec = 0.0
         total_steps = 0
-        last_bucket = 35
         last_lang = lang_arg
-        for offset_s, chunk_pcm in chunks:
+        for _offset_s, chunk_pcm in chunks:
             r = model.transcribe(
                 chunk_pcm,
                 sample_rate=sr,
                 language=lang_arg,
                 style=style,
-                timestamps=timestamps,
             )
             if r.text:
                 all_texts.append(r.text)
-            for w in r.words:
-                all_words.append({
-                    "word": w.word,
-                    "start_s": round(offset_s + w.start_s, 3),
-                    "end_s": round(offset_s + w.end_s, 3),
-                })
             total_dur += r.duration_s
             total_enc += r.encoder_ms
             total_dec += r.decoder_ms
             total_steps += r.decoder_steps
-            last_bucket = r.bucket_s
             if r.language:
                 last_lang = r.language
 
@@ -239,14 +231,13 @@ async def api_transcribe(
             "language": last_lang,
             "duration_s": round(total_dur, 3),
             "finish_reason": "stop",
-            "bucket_s": last_bucket,
             "encoder_ms": round(total_enc, 2),
             "decoder_ms": round(total_dec, 2),
             "decoder_steps": total_steps,
             "wall_ms": round(wall_ms, 2),
             "rtf": round(rtf, 4),
             "chunks": len(chunks),
-            "words": all_words,
+            "words": [],
         }
 
     try:
@@ -260,7 +251,6 @@ async def api_transcribe_stream(
     file: UploadFile = File(...),
     language: Optional[str] = Form(default=None),
     style: str = Form(default="verbatim"),
-    timestamps: bool = Form(default=True),
 ) -> StreamingResponse:
     model = _get_model()
     lang_arg = None if not language or language.strip() in ("", "auto") else language.strip()
@@ -290,7 +280,6 @@ async def api_transcribe_stream(
                 sample_rate=sr,
                 language=lang_arg,
                 style=style,
-                timestamps=timestamps,
             ) as stream:
                 for chunk in stream:
                     payload = json.dumps({"type": "delta", "delta": chunk.delta}, ensure_ascii=False)
@@ -316,7 +305,6 @@ async def api_transcribe_batch(
     files: list[UploadFile] = File(...),
     language: Optional[str] = Form(default=None),
     style: str = Form(default="verbatim"),
-    timestamps: bool = Form(default=True),
 ) -> dict[str, Any]:
     model = _get_model()
     if not files or len(files) > 8:
@@ -341,7 +329,6 @@ async def api_transcribe_batch(
             sample_rates=srs,
             language=lang_arg,
             style=style,
-            timestamps=timestamps,
         )
     except PandoraASRError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -356,13 +343,27 @@ async def api_transcribe_batch(
 
 
 def main() -> None:
-    global _MODEL_DIR_ARG
+    global _MODEL_FILE_ARG, _MMPROJ_FILE_ARG, _ASYNC_INIT_ARG, _LOAD_THREADS_ARG
     parser = argparse.ArgumentParser(description="Pandora Cohere-Transcribe-2.0-Nano Web Demo")
     parser.add_argument("--host", default="0.0.0.0")
     parser.add_argument("--port", type=int, default=8080)
-    parser.add_argument("--model-dir", default=os.environ.get("PANDORA_MODEL_DIR"))
+    parser.add_argument("--model-file", default=os.environ.get("PANDORA_MODEL_FILE"),
+                        help="Encrypted .pnpu decoder model file (required)")
+    parser.add_argument("--mmproj-file", default=os.environ.get("PANDORA_MMPROJ_FILE"),
+                        help="Encrypted .pnpu audio encoder file (required)")
+    parser.add_argument("--load-threads", type=int, default=3,
+                        help="Parallel load threads for PNPU initialization (1..8, default: 3)")
+    parser.add_argument("--no-async-init", action="store_true",
+                        help="Disable parallel initialization")
     args = parser.parse_args()
-    _MODEL_DIR_ARG = args.model_dir
+
+    if not args.model_file or not args.mmproj_file:
+        parser.error("Both --model-file and --mmproj-file are required.")
+
+    _MODEL_FILE_ARG = args.model_file
+    _MMPROJ_FILE_ARG = args.mmproj_file
+    _ASYNC_INIT_ARG = not args.no_async_init
+    _LOAD_THREADS_ARG = args.load_threads
     uvicorn.run(app, host=args.host, port=args.port, log_level="info")
 
 

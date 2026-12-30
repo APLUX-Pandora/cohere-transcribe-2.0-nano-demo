@@ -19,11 +19,11 @@ class AudioTooLongError(PandoraASRError, ValueError):
 
 
 class ModelLoadError(PandoraASRError):
-    """Raised when loading model assets or QNN context binaries fails."""
+    """Raised when loading encrypted PNPU model packages or LMS authorization fails."""
 
 
 class BackendError(PandoraASRError):
-    """Raised when the underlying QNN HTP backend returns an execution error."""
+    """Raised when the underlying PNPU backend returns an execution error."""
 
 
 class CancelledError(PandoraASRError):

@@ -333,7 +333,7 @@
         </div>
         <span class="model-pill" id="modelBadge">
           <span class="status-dot"></span>
-          Cohere-Transcribe-2.0-Nano · QNN 2.48 HTP
+          Cohere-Transcribe-2.0-Nano · PNPU
         </span>
       </div>
       <nav class="tabs">
@@ -350,7 +350,7 @@
       <div class="card">
         <h2>Live Microphone &amp; File Transcription</h2>
         <p class="sub">
-          Record directly from your microphone or upload an audio file (WAV / FLAC / OGG). Clips up to 35s stream directly on QNN HTP with dynamic 10s / 20s / 35s bucketing; longer files are automatically chunked at pauses.
+          Record directly from your microphone or upload an audio file (WAV / FLAC / OGG). Clips up to 35s stream directly on PNPU; longer files are automatically chunked at pauses.
         </p>
         <div class="controls">
           <label class="field">
@@ -483,7 +483,6 @@
       const totalMs = (res.encoder_ms + res.decoder_ms).toFixed(1);
       const speedX = res.rtf > 0 ? (1.0 / res.rtf).toFixed(1) + 'x RT' : '-';
       el.innerHTML = `
-        <span class="pill ok">Bucket: ${res.bucket_s}s</span>
         <span class="pill">Duration: ${res.duration_s.toFixed(2)}s</span>
         <span class="pill">Enc: ${res.encoder_ms.toFixed(1)} ms</span>
         <span class="pill">Dec: ${res.decoder_ms.toFixed(1)} ms (${res.decoder_steps} steps)</span>
@@ -579,7 +578,7 @@
       showError('mlError', '');
       const btn = document.getElementById('mlRunBtn');
       btn.disabled = true;
-      document.getElementById('mlText').textContent = 'Running on Qualcomm QNN HTP...';
+      document.getElementById('mlText').textContent = 'Running on PNPU...';
       try {
         const fd = new FormData();
         fd.append('sample_id', selectedSample.id);
@@ -729,7 +728,7 @@
     // Batch transcription
     async function runBatchFormData(fd) {
       showError('batchError', '');
-      document.getElementById('batchSummary').innerHTML = '<span class="pill">Running batch on QNN HTP...</span>';
+      document.getElementById('batchSummary').innerHTML = '<span class="pill">Running batch on PNPU...</span>';
       document.getElementById('batchResults').innerHTML = '';
       try {
         const res = await fetch('/api/transcribe/batch', { method: 'POST', body: fd });
@@ -748,7 +747,6 @@
             <div class="batch-item-head">
               <span>${escapeHtml(item.filename)}</span>
               <span>
-                <span class="pill ok">Bucket ${item.bucket_s}s</span>
                 <span class="pill">${item.duration_s.toFixed(2)}s</span>
                 <span class="pill">${npuMs} ms (RTF ${item.rtf})</span>
               </span>

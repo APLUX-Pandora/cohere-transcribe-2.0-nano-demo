@@ -4,31 +4,29 @@
 
 - A compatible Linux device with Aidlux LMS (`sudo lms check` returns true), drivers, DSP firmware and BSP/FastRPC support.
 - Python 3.10–3.12 in the Demo environment (see [Install](../README.md#1-install)).
-- The SDK includes its QNN runtime libraries. Do not install QNN separately or set QNN paths.
+- The SDK includes its PNPU runtime libraries. Do not install separate NPU runtime libraries or set manual DSP paths.
 - System package `libsndfile1` for audio decoding.
 
 ## Targets
 
-Pick the folder for your device's SoC:
+A single encrypted `.pnpu` package pair (`targets/pnpu`) is shared across all supported SoCs:
 
 | SoC | Target folder |
 | --- | --- |
-| QCS8550 | `qcs8550_qnn248` |
-| QCS9075 | `qcs9075_qnn248` |
-| QCS8625 | `qcs8625_qnn248` |
-| QCS8275 | `qcs8275_qnn248` |
-| QCS6490 | `qcs6490_qnn248` |
+| QCS8550 | `targets/pnpu` |
+| QCS9075 | `targets/pnpu` |
+| QCS8625 | `targets/pnpu` |
+| QCS8275 | `targets/pnpu` |
 
 ## Download
 
-From the Demo root, in the activated environment, download the shared resources once and then one target:
+From the Demo root, in the activated environment, download the encrypted `.pnpu` model files:
 
 ```bash
-hf download APLUX-Pandora/Cohere-Transcribe-2.0-Nano --local-dir models --exclude "targets/*" --exclude "media/*" --exclude README.md --exclude .gitattributes
-hf download APLUX-Pandora/Cohere-Transcribe-2.0-Nano --local-dir models --include "targets/<target-folder>/*"
+hf download APLUX-Pandora/Cohere-Transcribe-2.0-Nano --local-dir models --include "targets/pnpu/*"
 ```
 
-Run `hf auth login` first if the repository is private. Keep one target per model folder: to switch devices, move the old `targets/` folder out or download into a new folder.
+Run `hf auth login` first if the repository is private.
 
 ## Folder layout
 
@@ -36,27 +34,30 @@ After the download, `models/` looks like this:
 
 ```text
 models/
-├── models.json
-├── SHA256SUMS
-├── NOTICE
-├── LICENSES/
-├── tokenizer.json
-├── alignment_tokenizer.json
-├── mel_filters.bin
-├── decoder_rope.bin
 └── targets/
-    └── qcs8550_qnn248/
-        ├── audio_encoder.bin.aidem
-        └── decoder.bin.aidem
+    └── pnpu/
+        ├── cohere-transcribe-2.0-nano-Q8_0.pnpu
+        └── mmproj-cohere-transcribe-2.0-nano-Q8_0.pnpu
 ```
 
-The SDK reads `models.json`, checks that the shared resources and one complete target are present, and reports what is missing. `hf download` verifies each large file's checksum.
+`hf download` verifies each large file's checksum. Pass both `.pnpu` file paths explicitly to `ASRModel.from_pretrained(model_file, mmproj_file=...)` or CLI `--model-file` / `--mmproj-file`.
+
+## PNPU backend
+
+The PNPU backend (`PNPU v0.13.2`) uses a single encrypted `.pnpu` model pair from `APLUX-Pandora/Cohere-Transcribe-2.0-Nano` (`targets/pnpu/`) shared across **QCS8550, QCS9075, QCS8625, and QCS8275**.
+
+| File | Quantization | Role |
+| --- | --- | --- |
+| `targets/pnpu/cohere-transcribe-2.0-nano-Q8_0.pnpu` | `Q8_0` | Encrypted decoder |
+| `targets/pnpu/mmproj-cohere-transcribe-2.0-nano-Q8_0.pnpu` | `Q8_0` | Encrypted audio encoder |
+
+All `.pnpu` files are encrypted `.pnpu` model packages verified against live Aidlux LMS authorization at load time. Plaintext `.gguf` files and tampered packages are rejected.
 
 ## Troubleshooting
 
 | Message or symptom | What to do |
 | --- | --- |
-| `No compatible target model found` | Download the target folder matching your device's SoC from the Targets table above. |
-| `Model directory does not contain models.json` | Run the shared-files `hf download` command into `models/` or pass the model path to `ASRModel.from_pretrained(...)`. |
-| AIDEM decryption or LMS authorization error | Run `sudo lms check` and confirm it returns `true`. |
-| `Address already in use` when starting the Web Demo | Stop the existing server or pass another port via `bash demo/run.sh --port 8081`. |
+| `PNPU backend requires an encrypted .pnpu model package` | Download the official `.pnpu` files from `APLUX-Pandora/Cohere-Transcribe-2.0-Nano` (`targets/pnpu/`). Plaintext `.gguf` files are not accepted. |
+| `PNPU model file not found` / `PNPU audio encoder file not found` | Run the `hf download` command above and verify the paths passed to `--model-file` and `--mmproj-file`. |
+| `Model authorization rejected` | Run `sudo lms check` and confirm it returns `true`. |
+| `Address already in use` when starting the Web Demo | Stop the existing server or pass another port via `--port 8081`. |

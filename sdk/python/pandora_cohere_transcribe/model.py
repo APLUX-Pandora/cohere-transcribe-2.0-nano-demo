@@ -1,15 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
-"""High-level Python API for Pandora Cohere-Transcribe-2.0-Nano ASR."""
+"""High-level Python API for Pandora Cohere-Transcribe-2.0-Nano ASR (PNPU)."""
 
 from __future__ import annotations
 
 import ctypes
 import io
+import json
 import os
 import queue
 import threading
 import wave
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterator, Optional, Sequence, Union
 
@@ -27,7 +28,6 @@ from ._native import (
     get_lib,
     raise_for_status,
 )
-from ._native import discover_model_dir
 from ._runtime import Runtime
 from .errors import (
     CancelledError,
@@ -76,15 +76,6 @@ AudioInput = Union[str, os.PathLike[str], bytes, bytearray, np.ndarray]
 
 
 @dataclass(frozen=True)
-class WordTimestamp:
-    """Word-level timestamp in seconds relative to clip start."""
-
-    word: str
-    start_s: float
-    end_s: float
-
-
-@dataclass(frozen=True)
 class TranscriptionResult:
     """Result returned by `ASRModel.transcribe` and `TranscriptionStream.result`."""
 
@@ -92,8 +83,6 @@ class TranscriptionResult:
     language: Optional[str]
     duration_s: float
     finish_reason: str = "stop"
-    words: list[WordTimestamp] = field(default_factory=list)
-    bucket_s: int = 10
     encoder_ms: float = 0.0
     decoder_ms: float = 0.0
     decoder_steps: int = 0
@@ -213,29 +202,28 @@ def _decode_audio(
         return pcm, sr, int(pcm.shape[1])
 
     if isinstance(audio, np.ndarray):
-        if sample_rate is None or sample_rate <= 0:
+        if sample_rate is None or isinstance(sample_rate, bool) or not isinstance(sample_rate, int) or sample_rate <= 0:
             raise InvalidInputError(
                 "sample_rate (positive int) is required when passing a NumPy array."
             )
         arr = audio
+        if not np.issubdtype(arr.dtype, np.floating):
+            raise InvalidInputError(
+                f"Floating-point PCM array is required (got dtype={arr.dtype}); "
+                "integer PCM arrays are not accepted."
+            )
         if arr.ndim == 1:
             arr = arr[:, None]
         elif arr.ndim != 2:
             raise InvalidInputError(
                 f"Audio NumPy array must be 1D (frames,) or 2D (frames, channels), got shape {arr.shape}"
             )
-        if np.issubdtype(arr.dtype, np.integer):
-            info = np.iinfo(arr.dtype)
-            scale = float(max(abs(info.min), abs(info.max)))
-            arr = arr.astype(np.float32) / scale
-        else:
-            arr = arr.astype(np.float32, copy=False)
-        arr = np.ascontiguousarray(arr, dtype=np.float32)
+        arr = np.ascontiguousarray(arr.astype(np.float32, copy=False), dtype=np.float32)
         return arr, int(sample_rate), int(arr.shape[1])
 
     raise InvalidInputError(
         f"Unsupported audio input type '{type(audio).__name__}'. "
-        "Expected path, WAV bytes, or numpy.ndarray."
+        "Expected path, WAV bytes, or floating-point numpy.ndarray."
     )
 
 
@@ -244,7 +232,6 @@ def _build_options(
     *,
     language: Optional[str],
     style: Optional[str],
-    timestamps: bool,
     channel: Optional[int],
     max_new_tokens: Optional[int],
     prompt: Optional[str],
@@ -254,7 +241,7 @@ def _build_options(
         raise UnsupportedFeatureError(
             "Cohere-Transcribe-2.0-Nano does not support custom text prompts."
         )
-    if hotwords is not None:
+    if hotwords is not None and len(hotwords) > 0:
         raise UnsupportedFeatureError(
             "Cohere-Transcribe-2.0-Nano does not support hotword biasing."
         )
@@ -294,7 +281,6 @@ def _build_options(
                 f"max_new_tokens must be >= 1 when specified, got {max_new_tokens}"
             )
 
-    opts.timestamps = 1 if timestamps else 0
     opts.channel = -1 if channel is None else channel
     opts.max_new_tokens = 0 if max_new_tokens is None else max_new_tokens
     return opts, keepalive
@@ -306,24 +292,11 @@ def _convert_result(lib: ctypes.CDLL, raw: PctResult) -> TranscriptionResult:
         lang_str = raw.language.decode("utf-8", errors="replace") if raw.language else ""
         lang = lang_str if lang_str else None
         finish = raw.finish_reason.decode("utf-8", errors="replace") if raw.finish_reason else "stop"
-        words: list[WordTimestamp] = []
-        if raw.words and raw.num_words > 0:
-            for i in range(raw.num_words):
-                w = raw.words[i]
-                words.append(
-                    WordTimestamp(
-                        word=w.word.decode("utf-8", errors="replace") if w.word else "",
-                        start_s=float(w.start_s),
-                        end_s=float(w.end_s),
-                    )
-                )
         return TranscriptionResult(
             text=text,
             language=lang,
             duration_s=float(raw.duration_s),
             finish_reason=finish,
-            words=words,
-            bucket_s=int(raw.bucket_s),
             encoder_ms=float(raw.encoder_ms),
             decoder_ms=float(raw.decoder_ms),
             decoder_steps=int(raw.decoder_steps),
@@ -444,51 +417,99 @@ class TranscriptionStream:
 
 
 class ASRModel:
-    """Pandora Cohere-Transcribe-2.0-Nano ASR model on Qualcomm QNN HTP."""
+    """Pandora Cohere-Transcribe-2.0-Nano ASR model on Qualcomm NPU (PNPU)."""
 
-    def __init__(self, model_dir: Path, handle: ctypes.c_void_p, runtime: Any = None) -> None:
+    def __init__(
+        self,
+        model_file: Path,
+        mmproj_file: Path,
+        handle: ctypes.c_void_p,
+        runtime: Any = None,
+        *,
+        async_init: bool = True,
+        load_threads: int = 3,
+    ) -> None:
         self._lib = get_lib()
-        self._model_dir = model_dir
+        self._model_file = model_file
+        self._mmproj_file = mmproj_file
         self._handle: Optional[ctypes.c_void_p] = handle
         self._runtime = runtime
+        self._async_init = bool(async_init)
+        self._load_threads = int(load_threads) if self._async_init else 1
         self._lock = threading.Lock()
 
     @classmethod
     def from_pretrained(
         cls,
-        model_dir: Optional[str | os.PathLike[str]] = None,
+        model_file: str | os.PathLike[str],
         *,
+        mmproj_file: str | os.PathLike[str],
+        async_init: bool = True,
+        load_threads: int = 3,
         runtime: Optional[Runtime] = None,
     ) -> "ASRModel":
-        """Load Cohere-Transcribe-2.0-Nano from a model directory containing `models.json`."""
+        """Load encrypted `.pnpu` Cohere-Transcribe-2.0-Nano packages on PNPU."""
+        if model_file is None or not str(model_file).strip():
+            raise InvalidInputError("model_file must be a non-empty path to an encrypted .pnpu file.")
+        if mmproj_file is None or not str(mmproj_file).strip():
+            raise InvalidInputError("mmproj_file must be a non-empty path to an encrypted .pnpu audio encoder file.")
         if runtime is not None and not isinstance(runtime, Runtime):
             raise TypeError(f"runtime must be a Runtime instance or None, got {type(runtime).__name__}")
-        resolved = discover_model_dir(model_dir)
-        lib = get_lib()
+        if runtime is not None and getattr(runtime, "_backend_kind", None) == "qnn":
+            raise UnsupportedFeatureError(
+                "This SDK only supports the PNPU backend; use PnpuOptions or default Runtime."
+            )
+        if not isinstance(async_init, bool):
+            raise InvalidInputError(f"async_init must be bool, got {type(async_init).__name__}")
+        if isinstance(load_threads, bool) or not isinstance(load_threads, int) or not (1 <= load_threads <= 8):
+            raise InvalidInputError(f"load_threads must be an int in [1, 8], got {load_threads!r}")
 
+        mf = Path(model_file).expanduser().resolve()
+        mmf = Path(mmproj_file).expanduser().resolve()
+        opts_bytes = json.dumps({
+            "async_init": async_init,
+            "load_threads": load_threads,
+        }).encode("utf-8")
+
+        lib = get_lib()
         out_handle = ctypes.c_void_p()
         err = PctError()
         if runtime is not None:
             with runtime.borrow_handle() as rt_ptr:
-                status = lib.pct_create(
-                    str(resolved).encode("utf-8"),
+                status = lib.pct_create_ex(
+                    str(mf).encode("utf-8"),
+                    str(mmf).encode("utf-8"),
+                    opts_bytes,
                     rt_ptr,
                     ctypes.byref(out_handle),
                     ctypes.byref(err),
                 )
         else:
-            status = lib.pct_create(
-                str(resolved).encode("utf-8"),
+            status = lib.pct_create_ex(
+                str(mf).encode("utf-8"),
+                str(mmf).encode("utf-8"),
+                opts_bytes,
                 None,
                 ctypes.byref(out_handle),
                 ctypes.byref(err),
             )
         raise_for_status(lib, status, err)
-        return cls(resolved, out_handle, runtime=runtime)
+        return cls(
+            mf,
+            mmf,
+            out_handle,
+            runtime=runtime,
+            async_init=async_init,
+            load_threads=load_threads,
+        )
 
     @property
-    def model_dir(self) -> Path:
-        return self._model_dir
+    def model_file(self) -> Path:
+        return self._model_file
+
+    @property
+    def mmproj_file(self) -> Path:
+        return self._mmproj_file
 
     @property
     def supported_languages(self) -> tuple[str, ...]:
@@ -498,6 +519,20 @@ class ASRModel:
     def max_audio_seconds(self) -> float:
         return PCT_MAX_AUDIO_SECONDS
 
+    @property
+    def capabilities(self) -> dict[str, Any]:
+        """Read-only snapshot of active backend and model loading capabilities."""
+        return {
+            "backend": "pnpu",
+            "model_format": "pnpu",
+            "async_init": self._async_init,
+            "load_threads": self._load_threads,
+            "lms_authorized": True,
+            "max_audio_seconds": PCT_MAX_AUDIO_SECONDS,
+            "max_batch_size": PCT_MAX_BATCH_SIZE,
+            "supported_languages": list(SUPPORTED_LANGUAGES),
+        }
+
     def transcribe(
         self,
         audio: AudioInput,
@@ -505,7 +540,6 @@ class ASRModel:
         sample_rate: Optional[int] = None,
         language: Optional[str] = None,
         style: str = "verbatim",
-        timestamps: bool = True,
         channel: Optional[int] = None,
         max_new_tokens: Optional[int] = None,
         prompt: Optional[str] = None,
@@ -517,7 +551,6 @@ class ASRModel:
             self._lib,
             language=language,
             style=style,
-            timestamps=timestamps,
             channel=channel,
             max_new_tokens=max_new_tokens,
             prompt=prompt,
@@ -551,7 +584,6 @@ class ASRModel:
         sample_rates: Optional[Sequence[Optional[int]]] = None,
         language: Optional[str] = None,
         style: str = "verbatim",
-        timestamps: bool = True,
         channel: Optional[int] = None,
         max_new_tokens: Optional[int] = None,
         prompt: Optional[str] = None,
@@ -571,7 +603,6 @@ class ASRModel:
             self._lib,
             language=language,
             style=style,
-            timestamps=timestamps,
             channel=channel,
             max_new_tokens=max_new_tokens,
             prompt=prompt,
@@ -581,18 +612,17 @@ class ASRModel:
 
         decoded: list[tuple[np.ndarray, int, int]] = []
         for idx, item in enumerate(audios):
-            sr_i = sample_rates[idx] if sample_rates is not None else None
-            decoded.append(_decode_audio(item, sample_rate=sr_i))
+            sr_arg = sample_rates[idx] if sample_rates is not None else None
+            decoded.append(_decode_audio(item, sample_rate=sr_arg))
 
-        n = len(decoded)
-        c_inputs = (PctAudioInput * n)()
+        c_inputs = (PctAudioInput * len(decoded))()
         for idx, (pcm, sr, nch) in enumerate(decoded):
             c_inputs[idx].pcm = pcm.ctypes.data_as(ctypes.POINTER(ctypes.c_float))
             c_inputs[idx].num_frames = int(pcm.shape[0])
             c_inputs[idx].sample_rate = sr
             c_inputs[idx].num_channels = nch
 
-        c_results = (PctResult * n)()
+        c_results = (PctResult * len(decoded))()
         raw_err = PctError()
         with self._lock:
             if not self._handle:
@@ -600,17 +630,13 @@ class ASRModel:
             status = self._lib.pct_transcribe_batch(
                 self._handle,
                 c_inputs,
-                n,
+                len(decoded),
                 ctypes.byref(opts),
                 c_results,
                 ctypes.byref(raw_err),
             )
-        if status != PCT_OK:
-            for idx in range(n):
-                self._lib.pct_result_free(ctypes.byref(c_results[idx]))
-            raise_for_status(self._lib, status, raw_err)
-
-        return [_convert_result(self._lib, c_results[idx]) for idx in range(n)]
+        raise_for_status(self._lib, status, raw_err)
+        return [_convert_result(self._lib, c_results[i]) for i in range(len(decoded))]
 
     def transcribe_stream(
         self,
@@ -619,13 +645,12 @@ class ASRModel:
         sample_rate: Optional[int] = None,
         language: Optional[str] = None,
         style: str = "verbatim",
-        timestamps: bool = True,
         channel: Optional[int] = None,
         max_new_tokens: Optional[int] = None,
         prompt: Optional[str] = None,
         hotwords: Optional[Sequence[str]] = None,
     ) -> TranscriptionStream:
-        """Transcribe a single clip and stream decoded text chunks incrementally."""
+        """Stream decoded text deltas incrementally for a single audio clip (<= 35.0s)."""
         with self._lock:
             if not self._handle:
                 raise PandoraASRError("ASRModel has been closed.")
@@ -634,7 +659,6 @@ class ASRModel:
             self._lib,
             language=language,
             style=style,
-            timestamps=timestamps,
             channel=channel,
             max_new_tokens=max_new_tokens,
             prompt=prompt,
@@ -643,10 +667,12 @@ class ASRModel:
         return TranscriptionStream(self, pcm, sr, nch, opts, keepalive)
 
     def close(self) -> None:
+        """Release native model resources. Safe to call multiple times."""
         with self._lock:
             if self._handle:
                 self._lib.pct_destroy(self._handle)
                 self._handle = None
+            self._runtime = None
 
     def __enter__(self) -> "ASRModel":
         return self
